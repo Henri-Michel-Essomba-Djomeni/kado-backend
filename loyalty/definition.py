@@ -54,8 +54,18 @@ class ConditionsSerializer(serializers.Serializer):
         return [str(v) for v in value]  # le JSON en base ne connaît pas les UUID
 
 
+def _max_credits_per_client_per_day(counter_type):
+    """Return the default max credits per client per day based on counter type."""
+    if counter_type == 'STAMPS':
+        return 1
+    return 3
+
+
 class LimitsSerializer(serializers.Serializer):
-    maxCreditsPerClientPerDay = serializers.IntegerField(min_value=1, max_value=50, allow_null=True, default=3)
+    maxCreditsPerClientPerDay = serializers.IntegerField(
+        min_value=1, max_value=50, allow_null=True,
+        default=lambda: _max_credits_per_client_per_day('STAMPS')
+    )
     maxPointsPerTransaction = serializers.IntegerField(min_value=1, max_value=MAX, allow_null=True, default=None)
 
 
