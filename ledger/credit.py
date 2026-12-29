@@ -18,12 +18,12 @@ WATCH_COUNT = 6
 
 
 def get_or_create_card(client, merchant_id):
-    card, _ = Card.objects.get_or_create(
+    card, created = Card.objects.get_or_create(
         client=client, merchant_id=merchant_id,
         # Aléatoire : le numéro ne dit rien de l'ordre d'arrivée du client.
         defaults={'client_number': 1000 + secrets.randbelow(999_000)},
     )
-    return card
+    return card, created
 
 
 def _watch_cashier(tx, now):
@@ -66,7 +66,7 @@ def credit_ticket(ticket_id, client):
 
     ticket.used_at, ticket.used_by = now, client
     ticket.save(update_fields=['used_at', 'used_by'])
-    card = get_or_create_card(client, ticket.merchant_id)
+    card, new_card = get_or_create_card(client, ticket.merchant_id)
     tx = Transaction.objects.create(
         card=card, ticket=ticket, staff_id=ticket.staff_id, kind=Transaction.Kind.GAIN,
         amount=ticket.amount, occurred_at=ticket.occurred_at, created_at=now,
@@ -74,7 +74,7 @@ def credit_ticket(ticket_id, client):
     apply_programs(tx, ticket.store_id, now)
     _watch_cashier(tx, now)
     AuditLog.objects.create(actor_id=client.id, merchant_id=ticket.merchant_id, action='TICKET_CREDITED', object_id=str(tx.id))
-    return describe(tx, replayed=False)
+    return describe(tx, replayed=False, new_card=new_card)
 
 
 def credit_from_token(token, client):
@@ -85,7 +85,7 @@ def credit_from_token(token, client):
     return credit_ticket(ticket_id, client)
 
 
-def describe(tx, replayed):
+def describe(tx, replayed, new_card=False):
     programs = []
     for entry in tx.entries.select_related('version').order_by('id'):
         rule = entry.version.definition
@@ -96,7 +96,7 @@ def describe(tx, replayed):
         })
     merchant = tx.card.merchant
     return {
-        'transactionId': tx.id, 'replayed': replayed, 'amount': tx.amount, 'occurredAt': tx.occurred_at,
+        'transactionId': tx.id, 'replayed': replayed, 'newCard': new_card, 'amount': tx.amount, 'occurredAt': tx.occurred_at,
         'merchant': {'id': merchant.id, 'name': merchant.name, 'color': merchant.color},
         'programs': programs,
         'unlocked': [{'id': r.id, 'label': r.details['label'], 'expiresAt': r.expires_at} for r in tx.rewards.all()],

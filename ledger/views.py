@@ -78,8 +78,8 @@ class MyCardsView(APIView):
         merchant = Merchant.objects.filter(pk=validated(MerchantIdSerializer, request)['merchantId'], status=Merchant.Status.ACTIVE).first()
         if merchant is None:
             raise KadoError('NOT_FOUND')
-        get_or_create_card(request.user, merchant.id)
-        return Response(status=204)
+        _, created = get_or_create_card(request.user, merchant.id)
+        return Response({'merchantId': str(merchant.id), 'newCard': created})
 
 
 def describe_transaction(tx):

@@ -51,7 +51,8 @@ class ShopManagementTest(TestCase):
         self.assertEqual(code(call('post', '/cashier/tickets', owner, {'amount': 1000})), 'MERCHANT_UNAVAILABLE')
         call('post', f'/admin/merchants/{shop["id"]}/status', admin, {'status': 'ACTIVE', 'reason': 'Téléphone et position vérifiés'})
         self.assertIn('Chez Ada', [s['name'] for s in call('get', '/shops').data])
-        self.assertEqual(call('post', '/me/cards', client, {'merchantId': shop['id']}).status_code, 204)
+        added_card = call('post', '/me/cards', client, {'merchantId': shop['id']})
+        self.assertEqual((added_card.status_code, added_card.data['newCard']), (200, True))
         # La règle se voit avant le premier achat.
         self.assertEqual([(p['value'], p['next']) for p in call('get', '/me/cards', client).data[0]['programs']], [(0, definition['tiers'][0]['threshold'])])
         token = call('post', '/cashier/tickets', owner, {'amount': 1000}).data['token']
