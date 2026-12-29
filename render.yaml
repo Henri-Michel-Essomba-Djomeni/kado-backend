@@ -42,7 +42,7 @@ services:
   - type: web
     name: kado-web
     runtime: static
-    repo: https://github.com/kryshandy/kado-web
+    repo: https://github.com/Henri-Michel-Essomba-Djomeni/kado-web
     branch: refonte
     buildCommand: npm ci && npm run build
     staticPublishPath: ./dist
