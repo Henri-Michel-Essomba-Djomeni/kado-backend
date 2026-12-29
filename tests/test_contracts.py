@@ -67,6 +67,7 @@ class ResponsesTest(TestCase):
             return response.data
 
         ticket = keep(owner, 'commerce', 'post', '/cashier/tickets', {'amount': 5000})
+        keep(owner, 'commerce', 'get', f'/cashier/tickets/{ticket["ticketId"]}', name='/cashier/tickets/{}')
         first = keep(client, 'client', 'post', '/scan', {'token': ticket['token']})
         unlocked = do(client, 'post', '/scan', {'token': shop.ticket()}).data['unlocked']
         till, phone = register('/merchant/terminals', owner), register('/me/devices', client)

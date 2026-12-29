@@ -13,7 +13,7 @@ from sharing.models import ConsentEvent
 
 from . import rewards
 from .credit import credit_from_token, get_or_create_card
-from .models import Transaction
+from .models import Ticket, Transaction
 from .reversal import reverse
 from .services import describe_cards
 from .tickets import create_ticket
@@ -41,6 +41,15 @@ class TicketView(APIView):
     def post(self, request):
         staff = current_staff(request, CASH_DESK)
         return Response(create_ticket(staff, validated(AmountSerializer, request)['amount']), status=201)
+
+
+class TicketStatusView(APIView):
+    def get(self, request, ticket_id):
+        staff = current_staff(request, CASH_DESK)
+        ticket = Ticket.objects.filter(pk=ticket_id).first()
+        if ticket is None or ticket.merchant_id != staff.merchant_id:
+            raise KadoError('NOT_FOUND')
+        return Response({'ticketId': ticket.id, 'used': ticket.used_at is not None})
 
 
 class ScanView(APIView):

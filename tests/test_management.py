@@ -62,6 +62,26 @@ class ShopManagementTest(TestCase):
         stats = call('get', '/merchant/statistics', owner).data
         self.assertEqual((stats['purchases'], stats['revenue'], stats['perDay'][-1]['purchases'], len(stats['perDay'])), (1, 1000, 1, 30))
 
+    def test_cashier_can_check_ticket_status(self):
+        shop = Shop()
+        other = Shop()
+        client = Shop.user()
+        created = call('post', '/cashier/tickets', shop.manager, {'amount': 1000})
+        self.assertEqual(created.status_code, 201)
+        ticket_id = created.data['ticketId']
+
+        before = call('get', f'/cashier/tickets/{ticket_id}', shop.manager)
+        self.assertEqual((before.status_code, before.data['ticketId'], before.data['used']), (200, ticket_id, False))
+
+        scan = call('post', '/scan', client, {'token': created.data['token']})
+        self.assertEqual(scan.status_code, 200)
+
+        after = call('get', f'/cashier/tickets/{ticket_id}', shop.manager)
+        self.assertEqual((after.status_code, after.data['used']), (200, True))
+
+        denied = call('get', f'/cashier/tickets/{ticket_id}', other.manager)
+        self.assertEqual(code(denied), 'NOT_FOUND')
+
     def test_team_rules(self):
         shop = Shop()
         def add(who, role, phone='699000001'):
