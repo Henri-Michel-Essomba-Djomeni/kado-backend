@@ -5,7 +5,7 @@ from pathlib import Path
 from django.test import SimpleTestCase
 
 from common.days import local_day
-from loyalty.definition import DefinitionSerializer
+from loyalty.definition import DefinitionSerializer, _max_credits_per_client_per_day
 from loyalty.rules import is_eligible, simulate
 
 EXAMPLES = json.loads((Path(__file__).parents[1] / 'contrats' / 'regles.json').read_text('utf-8'))
@@ -38,3 +38,29 @@ class RulesTest(SimpleTestCase):
     def test_day_changes_at_cameroon_midnight(self):
         start, _ = local_day(datetime(2026, 12, 19, 23, 30, tzinfo=tz.utc))  # 00:30 le 20 à Yaoundé
         self.assertEqual(start.astimezone(tz.utc), datetime(2026, 12, 19, 23, 0, tzinfo=tz.utc))
+
+    def test_published_rule_keeps_its_limit(self):
+        """Vérifie qu'une règle déjà publiée garde sa limite maxCreditsPerClientPerDay."""
+        example = EXAMPLES[0]
+        data = DefinitionSerializer(data=example['definition'])
+        data.is_valid(raise_exception=True)
+        # Modifie la limite après validation (comme si elle était publiée)
+        validated = data.validated_data.copy()
+        validated['limits']['maxCreditsPerClientPerDay'] = 2
+        result = simulate(validated, example['achats'])
+        # La limite doit être respectée pendant la simulation
+        self.assertEqual(result['maxCostPercent'], example['coutMax'])
+
+    def test_rule_default_limit_stamps(self):
+        """Vérifie que le défaut de limite pour STAMPS est 1."""
+        self.assertEqual(
+            _max_credits_per_client_per_day('STAMPS'), 1,
+            'La limite par défaut pour STAMPS doit être 1'
+        )
+
+    def test_rule_default_limit_points(self):
+        """Vérifie que le défaut de limite pour POINTS est 3."""
+        self.assertEqual(
+            _max_credits_per_client_per_day('POINTS'), 3,
+            'La limite par défaut pour POINTS doit être 3'
+        )

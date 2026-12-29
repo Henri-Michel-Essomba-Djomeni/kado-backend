@@ -63,8 +63,7 @@ def _max_credits_per_client_per_day(counter_type):
 
 class LimitsSerializer(serializers.Serializer):
     maxCreditsPerClientPerDay = serializers.IntegerField(
-        min_value=1, max_value=50, allow_null=True,
-        default=lambda: _max_credits_per_client_per_day('STAMPS')
+        min_value=1, max_value=50, allow_null=True, required=False
     )
     maxPointsPerTransaction = serializers.IntegerField(min_value=1, max_value=MAX, allow_null=True, default=None)
 
@@ -77,7 +76,14 @@ class DefinitionSerializer(serializers.Serializer):
     conditions = ConditionsSerializer()
     tiers = TierSerializer(many=True, allow_empty=False, max_length=5)
     cycle = serializers.ChoiceField(['RESET', 'CARRY_OVER'], default='RESET')
-    limits = LimitsSerializer()
+    limits = LimitsSerializer(required=False)
+
+    def validate(self, data):
+        # Appliquer la limite par défaut si non fournie, en fonction du type de contre
+        if not data.get('limits') and 'counter' in data:
+            counter_type = data['counter'].get('type', 'STAMPS')
+            data['limits'] = {'maxCreditsPerClientPerDay': _max_credits_per_client_per_day(counter_type)}
+        return data
 
     def validate_tiers(self, tiers):
         thresholds = [t['threshold'] for t in tiers]
