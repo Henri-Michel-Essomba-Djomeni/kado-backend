@@ -1,0 +1,46 @@
+services:
+  # Service backend Django
+  - type: web
+    name: kado-backend
+    env: python
+    region: frankfurt
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: python manage.py migrate && gunicorn config.wsgi --bind 0.0.0.0:$PORT
+    healthCheck:
+      path: /health
+    envVars:
+      DEBUG: false
+      PYTHON_VERSION: "3.12.8"
+      PYTHONUNBUFFERED: "1"
+      # Les secrets suivants seront définis manuellement sur Render (pas dans Git)
+      SECRET_KEY: ""
+      TICKET_SECRET: ""
+      DATABASE_URL: ""  # Lier à la base PostgreSQL de Render
+      ALLOWED_HOSTS: "*"
+      PUBLIC_URL: ""
+      CORS_ORIGINS: ""
+      SMS_BACKEND: "accounts.sms.ConsoleSms"
+      EMAIL_URL: "consolemail://"
+    # Définir une base PostgreSQL attachée
+    # Render créera automatiquement une base PostgreSQL gratuite
+    # et injectera DATABASE_URL automatiquement
+
+  # Service site statique (kado-web, branche refonte)
+  - type: static
+    name: kado-web
+    repo: C:/Users/HP/Desktop/Nala/Kado/kado/web
+    # Note: Render lit la branche refonte depuis le dépôt
+    buildCommand: npm ci && npm run build
+    publishDir: dist
+    # Réécritures d'URL
+    rewrites:
+      - source: /api/*
+        destination: https://kado-backend.onrender.com/api/:splat
+      - source: /*
+        destination: /index.html
+
+framework:
+  # Configuration supplémentaire si nécessaire
+  python:
+    version: "3.12.8"
